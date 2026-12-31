@@ -2,8 +2,8 @@
 from datetime import date, timedelta
 import time
 from typing import Protocol
-from .market import Stock, Batch
-from .store import Store
+from ducker.data_loader.market import Stock, Batch
+from ducker.data_loader.store import Store
 
 
 class Provider(Protocol):

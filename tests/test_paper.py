@@ -3,10 +3,10 @@ from datetime import date, timedelta
 from unittest.mock import patch
 
 from ducker import Bar, Store, Stock
-from ducker.market import Batch
-from ducker.daily import daily_rows
-from ducker.broker import Broker, timestamp
-from ducker.paper import tick
+from ducker.data_loader.market import Batch
+from ducker.data_loader.daily import daily_rows
+from ducker.simulator.broker import Broker, timestamp
+from ducker.simulator.paper import tick
 
 DAY = date(2026, 1, 5)
 HK = Stock.parse("HK.00700")
@@ -94,7 +94,7 @@ class PaperTests(unittest.TestCase):
         with patch("time.time",return_value=T+5):
             self.b.create("live","HKD",50000)
             self.b.order("live",HK.symbol,"BUY",50)
-        with patch("time.time",return_value=T+155), patch("ducker.paper.sync"):
+        with patch("time.time",return_value=T+155), patch("ducker.simulator.paper.sync"):
             self.assertEqual(tick(self.b,"live")["new_fills"],1)
             self.assertEqual(self.b.load("live")["fills"][0]["bar_ts"],T+60)
             self.assertIn("message",tick(self.b,"live"))

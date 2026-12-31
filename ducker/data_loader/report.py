@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 import json
 from pathlib import Path
 
-from .market import Stock
+from ducker.data_loader.market import Stock
 
 
 def report(store, output: Path, source="yahoo"):

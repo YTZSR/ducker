@@ -1,5 +1,5 @@
 """Ducker stock market data."""
-from .market import Stock, Bar
-from .store import Store
-from .service import sync
-from .yahoo import Yahoo
+from ducker.data_loader.market import Stock, Bar
+from ducker.data_loader.store import Store
+from ducker.data_loader.service import sync
+from ducker.data_loader.yahoo import Yahoo

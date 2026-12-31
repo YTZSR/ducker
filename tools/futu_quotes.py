@@ -4,9 +4,9 @@ from datetime import datetime, timezone
 import json
 import time
 
-from ducker.providers import Futu
+from ducker.data_loader.providers import Futu
 from ducker.paths import DATA_DIR
-from ducker.market import Stock
+from ducker.data_loader.market import Stock
 
 
 def book_sample(ctx, code):

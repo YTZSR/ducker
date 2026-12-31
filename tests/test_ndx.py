@@ -5,8 +5,8 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import Mock, patch
 
-from ducker import ndx
-from ducker.push_stats import records
+from ducker.recording import ndx
+from ducker.recording.push_stats import records
 
 
 class NdxTests(TestCase):
@@ -47,15 +47,15 @@ class NdxTests(TestCase):
         book=dict(code=code,Bid=[(1,2,1)],Ask=[(2,1,1)])
         ticks=[dict(code=code,sequence=123)]
         def mock_subscribe(ft,ctx,codes,stream):
-            with patch("ducker.capture.time.time_ns",side_effect=[
+            with patch("ducker.recording.capture.time.time_ns",side_effect=[
                     start-1,start,start+300*ndx.NS,end-1,end]):
                 for row in (book,book,book,ticks,ticks):
                     stream.accept("book" if row is book else "ticker",lambda x:(0,x),row)
             return {"own_used":2}
         with TemporaryDirectory() as tmp, patch.object(ndx,"ROOT",Path(tmp)), \
                 patch.object(ndx,"CONTROL",Path(tmp)), patch.object(ndx,"subscribe",mock_subscribe), \
-                patch.object(ndx,"space"), patch("ducker.ndx.time.time_ns",return_value=end), \
-                patch("ducker.ndx.os") as mock_os:
+                patch.object(ndx,"space"), patch("ducker.recording.ndx.time.time_ns",return_value=end), \
+                patch("ducker.recording.ndx.os") as mock_os:
             mock_os.name="test"
             for _ in range(2):
                 ndx.record(None,Mock(status="READY"),bounds,[code])

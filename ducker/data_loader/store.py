@@ -3,8 +3,8 @@ import sqlite3
 from collections import deque
 from statistics import median
 from datetime import date, datetime, timezone
-from .market import Stock, Batch
-from .paths import DATA_DIR, data_path
+from ducker.data_loader.market import Stock, Batch
+from ducker.paths import DATA_DIR, data_path
 
 DEFAULT_DB = DATA_DIR / "ducker.sqlite3"
 

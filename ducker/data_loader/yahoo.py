@@ -7,7 +7,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
-from .market import Stock, Bar, Batch
+from ducker.data_loader.market import Stock, Bar, Batch
 
 
 def ticker(stock: Stock):

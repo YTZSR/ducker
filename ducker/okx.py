@@ -12,7 +12,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import Request, build_opener
 
-from .providers import NoRedirect
+from ducker.data_loader.providers import NoRedirect
 
 
 HOSTS = {"global": "openapi.okx.com", "us-au": "us.okx.com", "eu": "eea.okx.com"}

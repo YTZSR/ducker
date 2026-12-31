@@ -1,6 +1,6 @@
 """Native daily quotes and dated events, independent of intraday availability."""
 from urllib.parse import urlencode
-from .yahoo import chart_data, read_json, ticker, valid
+from ducker.data_loader.yahoo import chart_data, read_json, ticker, valid
 
 
 def daily_rows(stock, payload, start, end):

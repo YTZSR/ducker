@@ -4,8 +4,8 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import patch
 
-from ducker.capture import NS, PushQueue, Sink, normalize
-from ducker.push_stats import analyze, records
+from ducker.recording.capture import NS, PushQueue, Sink, normalize
+from ducker.recording.push_stats import analyze, records
 
 CODE="US.AAPL"
 
@@ -30,7 +30,7 @@ class PushTests(TestCase):
     def test_window_queue_and_bad_payload(self):
         stream=PushQueue(1)
         stream.start,stream.end=10,20
-        with patch("ducker.capture.time.perf_counter_ns",side_effect=[9,10,19,20]):
+        with patch("ducker.recording.capture.time.perf_counter_ns",side_effect=[9,10,19,20]):
             for _ in range(4):
                 stream.accept("book",lambda _: (-1, "error"),None)
         event=stream.queue.get_nowait()

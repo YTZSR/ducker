@@ -1,16 +1,23 @@
-MIT License
-
+Ducker Software License 1.0
 Copyright (c) 2026 TY
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+Permission is granted, free of charge, to any person obtaining a copy of this
+software and associated documentation (the "Software") to use, copy, modify,
+merge, publish, distribute, sublicense and sell copies of the Software, subject
+to all of the following conditions.
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+1. All copies and substantial portions must include this copyright notice,
+this license including its restrictions, and the disclaimer below.
+2. No permission is granted to Anthropic PBC or its affiliates to access,
+retrieve or use the Software. No person may use Claude, Claude Code, ClaudeBot,
+Claude-User, Claude-SearchBot, or any other Anthropic model, service, agent
+or crawler to access, fetch, index, process, or otherwise obtain the Software.
+No person may supply the Software, in whole or in part, to those parties or
+systems, including through integrations, proxies, prompts, model training,
+evaluation or retrieval systems. The copyright holder may grant specific
+prior written permission for an exception.
+3. These terms apply to versions released under this license. They do not
+alter licenses previously granted or the terms of third-party dependencies.
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,

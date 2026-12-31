@@ -5,8 +5,8 @@ from unittest import TestCase
 from unittest.mock import Mock, patch
 
 from ducker import Stock, Store, sync
-from ducker.broker import Broker
-from ducker.providers import Futu, IFind, Tencent
+from ducker.simulator.broker import Broker
+from ducker.data_loader.providers import Futu, IFind, Tencent
 
 
 SH = Stock.parse("SH.600519")
@@ -72,13 +72,13 @@ class Feeds(TestCase):
         feed.connect = Mock(return_value=(api,ctx))
         return feed,ctx
 
-    @patch("ducker.providers.socket.create_connection")
+    @patch("ducker.data_loader.providers.socket.create_connection")
     def test_opend_handshake(self, connect):
         sdk = Mock()
         ctx = sdk.OpenQuoteContext.return_value
         with patch.dict("sys.modules", {"futu": sdk}):
             ctx.status = "CONNECTED"
-            with patch("ducker.providers.time.monotonic", side_effect=[0,13]):
+            with patch("ducker.data_loader.providers.time.monotonic", side_effect=[0,13]):
                 with self.assertRaisesRegex(RuntimeError, "handshake timed out"):
                     Futu().connect()
             ctx.close.assert_called_once()

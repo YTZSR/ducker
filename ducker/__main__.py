@@ -5,10 +5,10 @@ from datetime import date, timedelta
 import sys
 import time
 
-from . import Store, Stock, sync
-from .paths import data_path
-from .providers import SOURCES
-from .store import DEFAULT_DB
+from ducker import Store, Stock, sync
+from ducker.paths import data_path
+from ducker.data_loader.providers import SOURCES
+from ducker.data_loader.store import DEFAULT_DB
 
 
 def main():
@@ -55,7 +55,7 @@ def main():
                         end = min(end, today)
                     start = args.start or end - timedelta(days=7 if args.days is None else args.days)
                     if args.interval == "1d":
-                        from .daily import sync_daily
+                        from ducker.data_loader.daily import sync_daily
                         download = sync_daily if args.source == "yahoo" else provider.daily
                         stats = download(store, stock, start, end, now)
                     else:
@@ -77,7 +77,7 @@ def main():
                 print("{symbol:<10} {day} {bars:5d} {missing:7d} {zero_volume:11d}".format(**r))
             return 0
         if args.command == "report":
-            from .report import report
+            from ducker.data_loader.report import report
             suffix = "" if args.source == "yahoo" else "."+args.source
             print(report(store, args.db.with_suffix(suffix+".report.html"),args.source))
             return 0

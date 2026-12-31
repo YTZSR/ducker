@@ -7,7 +7,7 @@ import time
 
 from ducker import Store, Stock, sync
 from ducker.paths import DATA_DIR
-from ducker.providers import Futu
+from ducker.data_loader.providers import Futu
 
 SAMPLES = ["SH.600519","SZ.000001","HK.00700","US.AAPL"]
 

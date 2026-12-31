@@ -5,7 +5,7 @@ import sys
 import time
 
 from ducker import Stock, Store, sync
-from ducker.providers import Futu
+from ducker.data_loader.providers import Futu
 
 
 def probe(symbol):

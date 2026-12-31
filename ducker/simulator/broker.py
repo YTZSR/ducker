@@ -6,9 +6,9 @@ import json
 import math
 import time
 
-from .market import Stock
-from .providers import MINUTE
-from .matching import ACTIVE, available, cents, match
+from ducker.data_loader.market import Stock
+from ducker.data_loader.providers import MINUTE
+from ducker.simulator.matching import ACTIVE, available, cents, match
 
 
 def iso(ts):

@@ -4,7 +4,7 @@ from unittest import TestCase
 from unittest.mock import patch
 
 from ducker.paths import data_path, storage_dir
-from ducker.store import Store
+from ducker.data_loader.store import Store
 
 
 class PathTests(TestCase):

@@ -3,8 +3,8 @@ import unittest
 from unittest.mock import Mock
 
 from ducker import Bar, Stock, Store, sync
-from ducker.market import Batch
-from ducker.yahoo import parse, ticker
+from ducker.data_loader.market import Batch
+from ducker.data_loader.yahoo import parse, ticker
 
 DAY = date(2026, 12, 24)
 NEXT = DAY + timedelta(days=1)

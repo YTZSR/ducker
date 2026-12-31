@@ -2,7 +2,7 @@
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 import json
-from .paper import execute
+from ducker.simulator.paper import execute
 
 
 def serve(broker, port):
