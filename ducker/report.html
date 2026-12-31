@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ducker · 分钟行情</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f5f7;color:#142942;font:14px system-ui,"Microsoft Yahei",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1180px;margin:auto;padding:28px 4%}
+header,.line,nav,.meta{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}
+header{border-bottom:1px solid #d6dfe7;padding-bottom:20px}
+strong{font-size:22px;letter-spacing:1px}b{font-weight:600}
+small,footer,.meta{color:#576d81;font-size:13px}h1{font-size:26px;margin:24px 0 16px}
+nav{display:grid;grid-template-columns:repeat(4,1fr);margin-bottom:18px}
+button,select,section{background:white;border:1px solid #d7e0e7;border-radius:10px;color:inherit}
+button,select{font:inherit;cursor:pointer;padding:10px 14px}button{text-align:left}button b{display:block;font-size:16px;margin-bottom:6px}
+button:hover{border-color:#16817e}button.active{background:#123553;color:white}button.active small{color:#c9e6ed}
+section{padding:20px;margin-bottom:16px}.meta{justify-content:flex-start;gap:22px;margin:15px 0}.meta b{color:#14385c}
+canvas{display:block;width:100%;height:385px;touch-action:pan-y}#detail{min-height:34px;font:14px/1.8 Consolas,monospace}
+#events{max-height:140px;overflow:auto;line-height:2}#events span{display:inline-block;margin-right:20px}
+footer{line-height:1.9}.hot{color:#ac5a13}
+@media(max-width:720px){nav{grid-template-columns:repeat(2,1fr)}section{padding:12px}.meta{gap:10px}canvas{height:315px}#detail{min-height:75px}}
+</style>
+<main>
+<header><strong>DUCKER <small> / 行情研究</small></strong><small>离线快照 · DUCKER_TIME</small></header>
+<h1>股票分钟行情</h1><nav></nav>
+<section>
+<div class="line"><strong id="symbol"></strong><label>交易日　<select id="day"></select></label></div>
+<div class="meta" id="info"></div><div id="detail"></div>
+<canvas aria-label="分钟收盘价和成交量"></canvas>
+<div class="line"><small>上图为分钟收盘价，下图为成交量 · 横轴为交易所当地时间，跳过午休</small><small>移动或轻触查看 OHLCV</small></div>
+</section>
+<section><div class="line"><b>当日数据检查</b><small id="counts"></small></div><div id="events"></div></section>
+<footer>来源 Yahoo Finance · 1 分钟 · 仅展示已获取的时段，盘中快照可能不完整。<br>
+空缺不补值。放量标记表示成交量达到当日此前最多 30 根正成交量分钟线中位数的 30 倍，至少需要 10 根。仅供核查。</footer>
+</main>
+<script>
+const data=DUCKER_DATA;
+const el=id=>document.getElementById(id), day=el("day"), nav=document.querySelector("nav");
+const canvas=document.querySelector("canvas"), ctx=canvas.getContext("2d");
+const labels={missing:"缺失",volume_spike:"放量",zero_volume:"零量"};
+const fmt=n=>n==null?"—":n.toLocaleString("en-US",{maximumFractionDigits:4});
+let symbol, rows, cursor=-1;
+for (const [s,item] of Object.entries(data)){
+  const btn=document.createElement("button"), days=Object.values(item.days);
+  const count=days.reduce((n,r)=>n+r.filter(t=>t[4]!=null).length,0);
+  btn.innerHTML="<b>"+s+"</b><small>"+days.length+" 天 · "+fmt(count)+" 根</small>";
+  btn.onclick=()=>select(s);btn.dataset.id=s;nav.append(btn);
+}
+function select(s){
+  const prev=day.value;symbol=s;
+  for(const b of nav.children)b.classList.toggle("active",b.dataset.id===s);
+  day.replaceChildren(...Object.keys(data[s].days).reverse().map(d=>new Option(d,d)));
+  if(data[s].days[prev])day.value=prev;
+  render();
+}
+function render(){
+  cursor=-1;const item=data[symbol];rows=item.days[day.value];
+  const valid=rows.filter(r=>r[4]!=null), last=valid.at(-1);
+  el("symbol").textContent=symbol+" · "+item.currency;
+  el("info").innerHTML=item.zone+"　"+rows[0][0]+" – "+rows.at(-1)[0]+
+    " <span>有效 <b>"+valid.length+" / "+rows.length+"</b></span> <span>末笔分钟收盘价 <b>"+fmt(last?.[4])+"</b></span>";
+  el("counts").textContent=Object.entries(labels).map(([k,v])=>v+" "+rows.filter(r=>r[6]===k).length).join("　");
+  el("events").innerHTML=rows.filter(r=>r[6]).map(r=>'<span class="hot">'+r[0]+" "+labels[r[6]]+"</span>").join("")||"未标记异常分钟";
+  draw();
+}
+function draw(){
+  const w=canvas.clientWidth,h=canvas.clientHeight,dpr=window.devicePixelRatio||1;
+  canvas.width=w*dpr;canvas.height=h*dpr;ctx.scale(dpr,dpr);
+  const left=w<460?60:82,dx=(w-left-18)/rows.length,x=i=>left+dx*(i+.5);
+  const prices=rows.filter(r=>r[4]!=null).map(r=>r[4]);
+  const hi=prices.length?Math.max(...prices):1,lo=prices.length?Math.min(...prices):0;
+  const pad=(hi-lo)*.07||.01, y=p=>15+(hi+pad-p)*(h*.62-15)/(hi-lo+2*pad);
+  const maxVol=Math.max(1,...rows.map(r=>r[5]||0));
+  function line(a,b,c,d,color){ctx.strokeStyle=color;ctx.beginPath();ctx.moveTo(a,b);ctx.lineTo(c,d);ctx.stroke()}
+  ctx.font="12px Consolas, monospace";ctx.textAlign="right";ctx.fillStyle="#536d83";
+  for(let j=0;j<=4;j++){
+    const p=hi-(hi-lo)*j/4;if(j&&hi===lo)break;
+    line(left,y(p),w-15,y(p),"#e1e8ee");ctx.fillText(p.toFixed(2),left-7,y(p)+4);
+  }
+  ctx.fillText(maxVol>=1e6?(maxVol/1e6).toFixed(1)+"M":fmt(maxVol),left-7,h*.72);
+  ctx.textAlign="center";
+  let tick=-100;
+  rows.forEach((r,i)=>{
+    if(x(i)-tick>Math.max(54,w/9)){ctx.fillStyle="#526b81";ctx.fillText(r[0],x(i),h-7);tick=x(i)}
+    if(r[4]==null){ctx.fillStyle="#fce3c8";ctx.fillRect(x(i)-dx/2,10,dx,h-36);return}
+    if(i&&rows[i-1][4]!=null){
+      ctx.lineWidth=1.7;line(x(i-1),y(rows[i-1][4]),x(i),y(r[4]),"#087c7d");ctx.lineWidth=1;
+    }else{ctx.fillStyle="#087c7d";ctx.fillRect(x(i)-1,y(r[4])-1,3,3)}
+    ctx.fillStyle=r[6]?"#d88629":"#89abc4";
+    ctx.fillRect(x(i)-dx*.38,h-27,Math.max(1,dx*.76),-Math.max(1,r[5]/maxVol*h*.21));
+  });
+  if(cursor>=0)line(x(cursor),10,x(cursor),h-25,"#627281");
+  const r=rows[cursor<0?rows.length-1:cursor];
+  el("detail").textContent=r[0]+"　"+(r[4]==null?"缺失": ["开","高","低","收","量"].map((k,i)=>k+" "+fmt(r[i+1])).join("　")+"　"+(labels[r[6]]||""));
+  canvas.onpointermove=canvas.onpointerdown=e=>{cursor=Math.max(0,Math.min(rows.length-1,Math.floor((e.offsetX-left)/dx)));draw()};
+}
+day.onchange=render;canvas.onpointerleave=()=>{cursor=-1;draw()};window.onresize=draw;
+select(Object.keys(data)[0]);
+</script></html>

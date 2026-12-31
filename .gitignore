@@ -1,0 +1,25 @@
+__pycache__/
+*.pyc
+.venv/
+/data/
+/.ducker-data-dir
+.env
+.env.*
+*.egg-info/
+
+# Local databases, credentials and captured data
+*.sqlite3*
+*.db
+*.pem
+*.key
+*.pfx
+*.log
+*.jsonl.gz*
+*.lnk
+*.part
+
+# Private notes and workstation scripts
+/docs/
+/PAPER.md
+/README.local.md
+/tools/*.ps1

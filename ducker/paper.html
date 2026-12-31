@@ -1,0 +1,86 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Ducker · 模拟盘</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f1f5f7;color:#152f45;font:14px system-ui,"Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1180px;margin:auto;padding:24px 3%}header{background:#112f45;color:white;padding:18px 4%;display:flex;align-items:center;gap:20px}header b{font-size:21px;letter-spacing:2px}header span{color:#86ddd0}
+section,details{background:white;border:1px solid #dbe4e9;padding:18px;border-radius:12px;margin:14px 0}
+form,.row{display:flex;align-items:center;flex-wrap:wrap;gap:12px}summary{cursor:pointer;font-weight:600}details form{margin-top:16px}
+input,select,button{border:1px solid #ccd9e1;background:white;padding:9px;border-radius:7px;font:inherit;color:inherit;max-width:100%}
+button{cursor:pointer;background:#0d756f;color:white;border-color:transparent;padding:9px 16px}button.alt{background:#e4eff4;color:#123851}button:hover{filter:brightness(.94)}
+body.busy button{pointer-events:none;opacity:.5}input[type=number]{width:116px}#account{min-width:145px}small,label{color:#50697c;font-size:13px}
+#metrics{display:grid;grid-template-columns:repeat(5,1fr);gap:12px}#metrics div{border-left:3px solid #b1d4dc;padding-left:14px}#metrics b{display:block;font-size:21px;margin-top:6px}
+h2{font-size:16px;margin:0 0 15px}.scroll{overflow:auto;max-height:330px}table{width:100%;white-space:nowrap;border-collapse:collapse;text-align:right}td,th{padding:10px;border-bottom:1px solid #ebeff2}th{background:#f6f9fa;color:#516b7f;font-weight:500}td:first-child,th:first-child{text-align:left}#msg{color:#9a4c0a;overflow-wrap:anywhere}#clock{margin-right:auto}
+@media(max-width:760px){#metrics{grid-template-columns:repeat(2,1fr)}#metrics b{font-size:17px}section{padding:12px}}
+</style>
+<header><b>DUCKER</b><span>模拟交易</span>本地账户 · 无实盘通道</header>
+<main>
+<div class="row"><select id="account" aria-label="账户"></select><button class="alt" id="refresh">刷新账户</button><small id="clock"></small></div>
+<details id="setup"><summary>新建模拟账户</summary>
+<form id="create"><input name="name" required placeholder="账户名称"><select name="currency"><option>CNY</option><option>HKD</option><option>USD</option></select>
+<label>行情源 <select name="source"><option value="yahoo">Yahoo</option><option value="ifind">同花顺 iFinD</option><option value="futu">Futu OpenD</option></select></label>
+<label>初始资金 <input name="cash" required type="number" min="1" value="1000000"></label>
+<label>回放起点 <input name="at" size="26" placeholder="留空为联网跟盘"></label>
+<button>创建</button></form>
+<p><small>回放时间示例 2026-12-23T09:30+08:00。默认双向费率 3 bp，滑点 2 bp，单分钟最多成交 5% 的量。</small></p></details>
+<p id="msg" role="status"></p>
+<div id="panel" hidden>
+<section id="metrics"></section>
+<section><h2>提交委托</h2>
+<form id="trade"><select name="command"><option value="buy">买入</option><option value="sell">卖出</option></select>
+<input name="symbol" required placeholder="HK.00700" size="13">
+<input name="qty" required type="number" min="1" placeholder="股数">
+<input name="limit" type="number" min="0.0001" step="0.0001" placeholder="空为市价">
+<label>每手 <input name="lot" type="number" min="1" placeholder="默认"></label>
+<label>拆单 <input name="slices" type="number" min="1" required value="1"></label>
+<button>模拟下单</button></form>
+<p><small>订单持续有效至成交或撤销。沪深默认 100 股一手，港美默认 1 股。请按标的设置实际每手股数。</small></p>
+<form id="step"><label>回放至 <input required name="until" size="26"></label><button>推进回放</button><small>只处理此前已结束的本地分钟线，时间不可倒退</small></form>
+<div id="live" hidden><button id="tick">同步并撮合一次</button>　<small>采用延迟行情，自动跟盘请启动命令行 watch</small></div></section>
+<section><h2>当前持仓</h2><div id="positions" class="scroll"></div></section>
+<section><h2>委托记录</h2><div id="orders" class="scroll"></div></section>
+<section><h2>成交明细</h2><div id="fills" class="scroll"></div></section>
+</div>
+<small>页面时间统一显示 UTC。回放仅使用分钟 OHLCV，未模拟盘口排队、涨跌停及公司行为。账户数据保存在本机。</small>
+</main><script>
+const $=id=>document.getElementById(id), account=$("account"), fmt=v=>Number(v).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
+function node(tag,text){const x=document.createElement(tag);x.textContent=text;return x}
+function table(id,heads,rows){
+ const t=node("table",""),tr=t.insertRow();heads.forEach(h=>tr.append(node("th",h)));
+ for(const row of rows){const r=t.insertRow();for(const v of row)r.insertCell().append(v??"—")}
+ $(id).replaceChildren(rows.length?t:node("small","暂无记录"));
+}
+async function call(d){
+ const r=await fetch("/api",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(d)});
+ const a=await r.json();if(!r.ok)throw Error(a.error||r.status);return a;
+}
+function render(a){
+ $("panel").hidden=false;const replay=a.mode==="replay";
+ $("clock").textContent=(replay?"历史回放":"延迟跟盘")+" · "+a.source+" · "+a.as_of+" · "+a.currency;
+ $("step").hidden=!replay;$("step").style.display=replay?"flex":"none";$("live").hidden=replay;
+ $("step").elements.until.value=new Date(Date.parse(a.as_of)+60000).toISOString().slice(0,19)+"Z";
+ $("metrics").replaceChildren(...[["总资产",a.equity],["现金",a.cash],["总盈亏",a.pnl],["已实现盈亏",a.realized],["手续费",a.fees]].map(([label,v])=>{
+ const block=node("div","");block.append(node("small",label),node("b",fmt(v)));return block}));
+ table("positions",["代码","持有","可卖","均价","最新价","市值","浮动盈亏","估值时间"],Object.entries(a.positions).map(([s,p])=>[s,p.qty,p.sellable,p.avg_cost,p.mark,fmt(p.value),fmt(p.unrealized),p.marked_at]));
+ table("orders",["编号","代码","方向","限价","成交 / 委托","分批","状态","操作"],a.orders.reverse().map(o=>{
+ let action=o.reason||"—";if(["OPEN","PARTIAL"].includes(o.status)){action=node("button","撤单");action.onclick=()=>run("cancel",{id:String(o.id)})}
+ return [o.id,o.symbol,o.side,o.limit??"市价",o.filled+" / "+o.qty,o.slices,o.status,action]}));
+ table("fills",["成交时间","编号","代码","方向","股数","价格","成交额","手续费"],a.fills.reverse().map(f=>[f.ts,f.order_id,f.symbol,f.side,f.qty,f.price,fmt(f.value),fmt(f.fee)]));
+ if(a.feed)$("msg").textContent=a.feed.message||"新增成交 "+a.feed.new_fills;
+}
+async function run(command,params={}){
+ if(document.body.classList.contains("busy"))return;
+ document.body.classList.add("busy");account.disabled=true;$("msg").textContent="";
+ try{
+ if(command==="init"||command==="create"){
+ const selected=params.name||account.value;
+ if(command==="create")await call({command,...params});
+ const list=await call({command:"accounts"});account.replaceChildren(...list.map(n=>new Option(n,n)));
+ $("setup").open=!list.length;if(!list.length)return;
+ if(list.includes(selected))account.value=selected;command="status";params={};
+ }
+ render(await call({name:account.value,command,...params}));
+ }catch(e){$("msg").textContent=e.message}finally{account.disabled=false;document.body.classList.remove("busy")}
+}
+for(const id of ["create","trade","step"])$(id).onsubmit=e=>{e.preventDefault();const d=Object.fromEntries(new FormData(e.target));run(d.command||id,d)};
+account.onchange=()=>run("status");$("refresh").onclick=()=>run("init");$("tick").onclick=()=>run("tick");run("init");
+</script></html>

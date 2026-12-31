@@ -1,0 +1,51 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ducker · 富途推送采集</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6f7;color:#153246;font:14px system-ui,"Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1100px;margin:auto;padding:28px 4%}header,.metrics,.legend,nav{display:flex;gap:16px;justify-content:space-between;align-items:center;flex-wrap:wrap}
+header{padding-bottom:18px;border-bottom:1px solid #cbdbdf}strong{letter-spacing:1px}p,small,footer{color:#506b7b;line-height:1.8}section{background:white;padding:20px;border:1px solid #dbe4e9;border-radius:12px;margin:16px 0}
+h1{font-size:25px}h2{font-size:16px;margin:0 0 16px}.metrics b{display:block;font-size:23px}.metrics div{padding-left:14px;border-left:3px solid #9dcfc8}
+button{font:inherit;color:#345064;background:#edf2f4;border:0;padding:8px 12px;border-radius:7px;cursor:pointer}button.active{background:#16394d;color:white}nav,.legend{justify-content:flex-start;gap:8px}.legend{min-height:42px;gap:18px}canvas{width:100%;height:250px;display:block;touch-action:pan-y}
+table{border-collapse:collapse;width:100%;text-align:right;white-space:nowrap}td,th{padding:11px 8px;border-bottom:1px solid #e4ebee}th{color:#557181;font-size:13px}td:first-child,th:first-child{text-align:left}footer{font-size:13px}
+</style>
+<main><header><strong>DUCKER　/　富途 OpenD</strong><small id="date"></small></header>
+<h1>美股盘口与逐笔成交</h1><section class="metrics" id="summary"></section>
+<section><h2>每秒推送与成交</h2><nav></nav><div class="legend"></div><canvas aria-label="每秒事件数量折线图"></canvas>
+<small>横轴为采集开始后的秒数。移动鼠标或轻触图表查看同一秒内的各股数据。</small></section>
+<section><h2>采集结果</h2><div style="overflow:auto"><table><thead><tr><th>股票</th><th>盘口回调 / 秒</th><th>逐笔回调 / 秒</th><th>成交笔 / 秒</th><th>峰值笔 / 秒</th><th>双边满 60 档</th><th>压缩 KB</th></tr></thead><tbody></tbody></table></div>
+<p id="bytes"></p></section>
+<footer>回调按本机接收时间统计。每次逐笔回调可含多笔成交，计数按股票和序号去重，仅计 REALTIME。压缩量按 gzip 数据文件大小统计，容量外推假定活跃度不变。1 MB = 1,000,000 字节。</footer></main>
+<script>
+const {stats:s,bins,stocks}=PUSH_DATA,el=id=>document.getElementById(id),cs=["#007c79","#3667d2","#b05a14","#8d5ca6","#b83e76"];
+const n=v=>v.toLocaleString("en-US"),mb=v=>(v/1e6).toFixed(3),streams=s.streams;
+const sum=(type,k)=>stocks.reduce((a,c)=>a+streams[c+"."+type][k],0);
+el("date").textContent=s.start+"　·　"+s.seconds+" 秒";
+el("summary").innerHTML=[["盘口快照",n(sum("book","callbacks"))],["实时成交",n(sum("ticker","realtime_trades"))],["压缩后",mb(s.bytes)+" MB"],["回读校验",s.issues.length?"请检查 stats.json":"通过"]].map(([a,b])=>"<div>"+a+"<b>"+b+"</b></div>").join("");
+for(const code of stocks){
+ const b=streams[code+".book"],t=streams[code+".ticker"];
+ const tr=document.querySelector("tbody").insertRow();
+ for(const v of [code,b.hz.toFixed(2),t.hz.toFixed(2),t.trades_per_s.toFixed(2),t.peak_trades,n(b.full)+" / "+n(b.callbacks),((b.bytes+t.bytes)/1000).toFixed(1)])tr.insertCell().textContent=v;
+}
+el("bytes").textContent="原始 JSONL "+mb(s.raw_bytes)+" MB，压缩至 "+mb(s.bytes)+" MB。按本次速率，合计每小时约 "+mb(s.bytes_per_hour)+" MB，每 6.5 小时约 "+mb(s.bytes_per_6_5h)+" MB。";
+const canvas=document.querySelector("canvas"),ctx=canvas.getContext("2d"),legend=document.querySelector(".legend");
+let mode="trades",cursor=null;
+function draw(){
+ const w=canvas.clientWidth,h=canvas.clientHeight,d=devicePixelRatio||1;
+ canvas.width=w*d;canvas.height=h*d;ctx.scale(d,d);
+ const series=stocks.map(c=>bins[c+"."+mode]),len=series[0].length;
+ const max=Math.max(4,...series.map(a=>a.reduce((m,v)=>Math.max(m,v),0))),top=Math.ceil(max/4)*4;
+ const x=i=>40+(w-60)*i/Math.max(1,len-1),y=v=>h-30-(h-45)*v/top;
+ ctx.font="12px monospace";ctx.fillStyle="#5c7586";ctx.textAlign="right";
+ for(let j=0;j<=4;j++){let v=top*j/4;ctx.fillText(v,32,y(v)+4);ctx.strokeStyle="#dce6ea";ctx.beginPath();ctx.moveTo(40,y(v));ctx.lineTo(w-20,y(v));ctx.stroke()}
+ ctx.textAlign="center";for(let i=0;i<len;i+=Math.max(1,Math.ceil(len/6)))ctx.fillText(i+"s",x(i),h-6);
+ series.forEach((a,k)=>{ctx.beginPath();ctx.strokeStyle=cs[k%cs.length];ctx.lineWidth=1.5;a.forEach((v,i)=>ctx.lineTo(x(i),y(v)));ctx.stroke()});
+ if(cursor!==null){ctx.strokeStyle="#879ba5";ctx.beginPath();ctx.moveTo(x(cursor),5);ctx.lineTo(x(cursor),h-30);ctx.stroke()}
+ legend.innerHTML=(cursor===null?"":cursor+"s　")+stocks.map((c,k)=>'<b style="color:'+cs[k%cs.length]+'">● '+c+(cursor===null?"":"　"+series[k][cursor])+"</b>").join("");
+ canvas.onpointermove=canvas.onpointerdown=e=>{cursor=Math.min(len-1,Math.max(0,Math.round((e.offsetX-40)*(len-1)/(w-60))));draw()};
+}
+for(const [key,label] of [["trades","成交笔数"],["ticker","逐笔回调"],["book","盘口回调"]]){
+ const b=document.createElement("button");b.textContent=label;b.classList.toggle("active",key===mode);
+ b.onclick=()=>{mode=key;document.querySelectorAll("button").forEach(t=>t.classList.toggle("active",t===b));draw()};document.querySelector("nav").append(b)
+}
+window.onresize=draw;canvas.onpointerleave=()=>{cursor=null;draw()};draw();
+</script></html>
